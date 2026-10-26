@@ -100,6 +100,7 @@ interface ClientOption {
 interface RouteOption {
   id: string;
   name: string;
+  default_shift?: string | null;
 }
 
 interface UnitOption {
