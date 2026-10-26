@@ -144,7 +144,7 @@ const Assignments = () => {
     queryFn: async () => {
       const { data, error } = await supabase
         .from('routes')
-        .select('id, name')
+        .select('id, name, default_shift')
         .eq('is_active', true)
         .order('name');
       if (error) throw error;
