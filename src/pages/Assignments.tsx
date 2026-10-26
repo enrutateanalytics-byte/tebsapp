@@ -434,7 +434,11 @@ const Assignments = () => {
                     label: route.name,
                   })) || []}
                   value={selectedRouteId}
-                  onValueChange={setSelectedRouteId}
+                  onValueChange={(id) => {
+                    setSelectedRouteId(id);
+                    const def = routes?.find((r) => r.id === id)?.default_shift;
+                    if (def && SHIFTS.some((s) => s.id === def)) setSelectedShift(def as ShiftId);
+                  }}
                   placeholder="Seleccionar ruta"
                   searchPlaceholder="Buscar ruta..."
                   emptyMessage="No se encontraron rutas."

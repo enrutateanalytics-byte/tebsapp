@@ -170,8 +170,12 @@ const PublicApp = () => {
       if (!map.has(a.route_id)) map.set(a.route_id, new Set());
       map.get(a.route_id)!.add(getShiftFromTimes(a.start_time, a.end_time));
     });
+    // Rutas sin asignación: usar el turno predeterminado de la ruta
+    routes?.forEach((r: any) => {
+      if (!map.has(r.id) && r.default_shift) map.set(r.id, new Set([r.default_shift]));
+    });
     return map;
-  }, [routeAssignments]);
+  }, [routeAssignments, routes]);
 
   // Available shifts based on assignments
   const availableShifts = useMemo(() => {
