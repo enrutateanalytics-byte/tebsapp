@@ -40,6 +40,7 @@ import { parseKmlFile, stringToCoordinates, coordinatesToString, stringToStops, 
 interface RouteData {
   id: string;
   client_id: string | null;
+  default_shift?: string | null;
   name: string;
   description: string | null;
   kml_file_path: string | null;
@@ -196,6 +197,9 @@ const Routes = () => {
     const route = {
       name: formData.get('name') as string,
       client_id: formData.get('client_id') as string || null,
+      default_shift: ((formData.get('default_shift') as string) || '__none__') === '__none__'
+        ? null
+        : (formData.get('default_shift') as string),
       description: formData.get('description') as string || null,
       origin_address: formData.get('origin_address') as string || null,
       destination_address: formData.get('destination_address') as string || null,
@@ -294,6 +298,21 @@ const Routes = () => {
                         {client.name}
                       </SelectItem>
                     ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="default_shift">Turno de la ruta</Label>
+                <Select name="default_shift" defaultValue={editingRoute?.default_shift ?? '__none__'}>
+                  <SelectTrigger>
+                    <SelectValue placeholder="Sin turno" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="__none__">Sin turno</SelectItem>
+                    <SelectItem value="morning">Turno Mañana (03:00 - 12:00)</SelectItem>
+                    <SelectItem value="afternoon">Turno Tarde (12:00 - 20:00)</SelectItem>
+                    <SelectItem value="night">Turno Noche (20:00 - 03:00)</SelectItem>
+                    <SelectItem value="full">Turno Completo</SelectItem>
                   </SelectContent>
                 </Select>
               </div>

@@ -100,6 +100,7 @@ interface ClientOption {
 interface RouteOption {
   id: string;
   name: string;
+  default_shift?: string | null;
 }
 
 interface UnitOption {
@@ -143,7 +144,7 @@ const Assignments = () => {
     queryFn: async () => {
       const { data, error } = await supabase
         .from('routes')
-        .select('id, name')
+        .select('id, name, default_shift')
         .eq('is_active', true)
         .order('name');
       if (error) throw error;
@@ -434,7 +435,11 @@ const Assignments = () => {
                     label: route.name,
                   })) || []}
                   value={selectedRouteId}
-                  onValueChange={setSelectedRouteId}
+                  onValueChange={(id) => {
+                    setSelectedRouteId(id);
+                    const def = routes?.find((r) => r.id === id)?.default_shift;
+                    if (def && SHIFTS.some((s) => s.id === def)) setSelectedShift(def as ShiftId);
+                  }}
                   placeholder="Seleccionar ruta"
                   searchPlaceholder="Buscar ruta..."
                   emptyMessage="No se encontraron rutas."
