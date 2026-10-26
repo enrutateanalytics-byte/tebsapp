@@ -460,6 +460,7 @@ export type Database = {
         Row: {
           client_id: string | null
           created_at: string
+          default_shift: string | null
           description: string | null
           destination_address: string | null
           distance_km: number | null
@@ -475,6 +476,7 @@ export type Database = {
         Insert: {
           client_id?: string | null
           created_at?: string
+          default_shift?: string | null
           description?: string | null
           destination_address?: string | null
           distance_km?: number | null
@@ -490,6 +492,7 @@ export type Database = {
         Update: {
           client_id?: string | null
           created_at?: string
+          default_shift?: string | null
           description?: string | null
           destination_address?: string | null
           distance_km?: number | null
