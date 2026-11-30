@@ -3,8 +3,11 @@ import { useNavigate } from 'react-router-dom';
 import { supabase } from '@/integrations/supabase/client';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { Label } from '@/components/ui/label';
+import { SearchableSelect } from '@/components/ui/searchable-select';
 import { useToast } from '@/hooks/use-toast';
-import { Loader2, LogOut, MapPin, Clock, Building2, Play, CheckCircle, AlertCircle } from 'lucide-react';
+import { Loader2, LogOut, MapPin, Clock, Building2, Play, CheckCircle, AlertCircle, Plus, Bus } from 'lucide-react';
 import { format } from 'date-fns';
 import { es } from 'date-fns/locale';
 
@@ -35,12 +38,34 @@ interface Assignment {
 interface Driver {
   id: string;
   name: string;
+  unit_id: string | null;
+}
+
+interface CatalogRoute {
+  id: string;
+  name: string;
+  client_name: string | null;
+  default_shift: string | null;
+}
+
+interface CatalogUnit {
+  id: string;
+  plate_number: string;
+  brand: string | null;
+  model: string | null;
 }
 
 const DriverApp = () => {
   const [driver, setDriver] = useState<Driver | null>(null);
   const [assignments, setAssignments] = useState<Assignment[]>([]);
   const [loading, setLoading] = useState(true);
+  const [newTripOpen, setNewTripOpen] = useState(false);
+  const [catalogLoading, setCatalogLoading] = useState(false);
+  const [startingTrip, setStartingTrip] = useState(false);
+  const [catalogRoutes, setCatalogRoutes] = useState<CatalogRoute[]>([]);
+  const [catalogUnits, setCatalogUnits] = useState<CatalogUnit[]>([]);
+  const [selectedUnitId, setSelectedUnitId] = useState('');
+  const [selectedRouteId, setSelectedRouteId] = useState('');
   const navigate = useNavigate();
   const { toast } = useToast();
 
@@ -60,7 +85,7 @@ const DriverApp = () => {
       // Get driver info
       const { data: driverData, error: driverError } = await supabase
         .from('drivers')
-        .select('id, name')
+        .select('id, name, unit_id')
         .eq('user_id', user.id)
         .eq('is_active', true)
         .maybeSingle();
@@ -72,6 +97,7 @@ const DriverApp = () => {
       }
 
       setDriver(driverData);
+      if (driverData.unit_id) setSelectedUnitId(driverData.unit_id);
       await fetchAssignments(driverData.id);
     } catch (error) {
       console.error('Auth check error:', error);
@@ -172,6 +198,69 @@ const DriverApp = () => {
     navigate(`/driver-app/trip/${assignmentId}`);
   };
 
+  const handleOpenNewTrip = async () => {
+    setNewTripOpen(true);
+    if (driver?.unit_id && !selectedUnitId) {
+      setSelectedUnitId(driver.unit_id);
+    }
+    if (catalogRoutes.length > 0 && catalogUnits.length > 0) return;
+
+    setCatalogLoading(true);
+    try {
+      const { data, error } = await supabase.rpc('get_driver_catalog');
+      if (error) throw error;
+      const payload = data as { routes?: CatalogRoute[]; units?: CatalogUnit[] } | null;
+      setCatalogRoutes(payload?.routes || []);
+      setCatalogUnits(payload?.units || []);
+    } catch (error) {
+      console.error('Error loading driver catalog:', error);
+      toast({
+        title: 'Error',
+        description: 'No se pudo cargar el catálogo de rutas y unidades',
+        variant: 'destructive',
+      });
+    } finally {
+      setCatalogLoading(false);
+    }
+  };
+
+  const handleStartSelfAssignment = async () => {
+    if (!selectedUnitId || !selectedRouteId) {
+      toast({
+        title: 'Datos incompletos',
+        description: 'Selecciona una unidad y una ruta para comenzar',
+        variant: 'destructive',
+      });
+      return;
+    }
+
+    setStartingTrip(true);
+    try {
+      const { data: assignmentId, error } = await supabase.rpc('start_driver_self_assignment', {
+        p_route_id: selectedRouteId,
+        p_unit_id: selectedUnitId,
+      });
+      if (error || !assignmentId) throw error || new Error('No se obtuvo ID de viaje');
+
+      setNewTripOpen(false);
+      setSelectedRouteId('');
+      toast({
+        title: 'Recorrido iniciado',
+        description: 'Activando seguimiento en vivo',
+      });
+      navigate(`/driver-app/trip/${assignmentId}`);
+    } catch (error: any) {
+      console.error('Error starting self assignment:', error);
+      toast({
+        title: 'No se pudo iniciar el viaje',
+        description: error?.message || 'Intenta de nuevo',
+        variant: 'destructive',
+      });
+    } finally {
+      setStartingTrip(false);
+    }
+  };
+
   if (loading) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-background">
@@ -197,6 +286,11 @@ const DriverApp = () => {
 
       {/* Content */}
       <main className="p-4 space-y-4">
+        <Button className="w-full h-12 text-base font-semibold gap-2" onClick={handleOpenNewTrip}>
+          <Plus className="w-5 h-5" />
+          Iniciar nuevo recorrido
+        </Button>
+
         <div className="flex items-center justify-between">
           <h2 className="text-lg font-semibold">Rutas de Hoy</h2>
           <Button 
@@ -214,6 +308,9 @@ const DriverApp = () => {
               <MapPin className="w-12 h-12 mx-auto text-muted-foreground mb-4" />
               <p className="text-muted-foreground">
                 No tienes rutas asignadas para hoy
+              </p>
+              <p className="text-xs text-muted-foreground mt-1">
+                Usa el botón "Iniciar nuevo recorrido" para elegir tu unidad y ruta
               </p>
             </CardContent>
           </Card>
@@ -262,6 +359,80 @@ const DriverApp = () => {
           </div>
         )}
       </main>
+
+      <Dialog open={newTripOpen} onOpenChange={setNewTripOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Bus className="w-5 h-5 text-primary" />
+              Iniciar nuevo recorrido
+            </DialogTitle>
+            <DialogDescription>
+              Elige tu unidad y la ruta del catálogo para iniciar el viaje y transmitir ubicación en vivo.
+            </DialogDescription>
+          </DialogHeader>
+
+          {catalogLoading ? (
+            <div className="flex items-center justify-center py-8">
+              <Loader2 className="w-6 h-6 animate-spin text-primary" />
+            </div>
+          ) : (
+            <div className="space-y-4 py-2">
+              <div className="space-y-2">
+                <Label>Unidad / Camión</Label>
+                <SearchableSelect
+                  value={selectedUnitId}
+                  onValueChange={setSelectedUnitId}
+                  placeholder="Seleccionar unidad..."
+                  searchPlaceholder="Buscar por número o placa..."
+                  emptyMessage="No se encontraron unidades."
+                  options={catalogUnits.map((u) => ({
+                    value: u.id,
+                    label: [u.plate_number, u.brand, u.model].filter(Boolean).join(' - '),
+                  }))}
+                />
+              </div>
+
+              <div className="space-y-2">
+                <Label>Ruta</Label>
+                <SearchableSelect
+                  value={selectedRouteId}
+                  onValueChange={setSelectedRouteId}
+                  placeholder="Seleccionar ruta..."
+                  searchPlaceholder="Buscar ruta o cliente..."
+                  emptyMessage="No se encontraron rutas."
+                  options={catalogRoutes.map((r) => ({
+                    value: r.id,
+                    label: r.client_name ? `${r.name} (${r.client_name})` : r.name,
+                  }))}
+                />
+              </div>
+            </div>
+          )}
+
+          <DialogFooter className="gap-2 sm:gap-0">
+            <Button variant="outline" onClick={() => setNewTripOpen(false)} disabled={startingTrip}>
+              Cancelar
+            </Button>
+            <Button
+              onClick={handleStartSelfAssignment}
+              disabled={catalogLoading || startingTrip || !selectedUnitId || !selectedRouteId}
+            >
+              {startingTrip ? (
+                <>
+                  <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                  Iniciando...
+                </>
+              ) : (
+                <>
+                  <Play className="w-4 h-4 mr-2" />
+                  Comenzar viaje
+                </>
+              )}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 };

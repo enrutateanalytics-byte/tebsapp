@@ -637,9 +637,11 @@ export type Database = {
         Returns: boolean
       }
       generate_access_code: { Args: never; Returns: string }
+      get_driver_catalog: { Args: never; Returns: Json }
       get_driver_id: { Args: never; Returns: string }
       get_driver_route_ids: { Args: never; Returns: string[] }
       get_driver_unit_id: { Args: never; Returns: string }
+      get_driver_unit_ids: { Args: never; Returns: string[] }
       get_supervisor_client_ids: { Args: never; Returns: string[] }
       get_user_client_id: { Args: never; Returns: string }
       is_administrator: { Args: never; Returns: boolean }
@@ -660,6 +662,10 @@ export type Database = {
       register_first_admin: {
         Args: { p_email: string; p_user_id: string }
         Returns: boolean
+      }
+      start_driver_self_assignment: {
+        Args: { p_route_id: string; p_unit_id: string }
+        Returns: string
       }
     }
     Enums: {

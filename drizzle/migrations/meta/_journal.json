@@ -15,6 +15,13 @@
       "when": 1796059489106,
       "tag": "0001_add_record_driver_gps_rpc",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1796060039999,
+      "tag": "0002_driver_self_assignment_catalog",
+      "breakpoints": true
     }
   ]
 }

@@ -1,6 +1,6 @@
 import { useNavigate } from 'react-router-dom';
 import { Card, CardContent } from '@/components/ui/card';
-import { MapPin, Shield } from 'lucide-react';
+import { Bus, MapPin, Shield } from 'lucide-react';
 import tebsaLogo from '@/assets/tebsa-eagle-logo.png';
 
 const Index = () => {
@@ -26,6 +26,21 @@ const Index = () => {
               <div className="text-left">
                 <h2 className="text-lg font-semibold text-foreground">APP</h2>
                 <p className="text-sm text-muted-foreground">Consulta el estado de las rutas en tiempo real</p>
+              </div>
+            </CardContent>
+          </Card>
+
+          <Card
+            className="cursor-pointer transition-all hover:shadow-lg hover:scale-[1.02] border-2 hover:border-primary/50"
+            onClick={() => navigate('/driver-login')}
+          >
+            <CardContent className="flex items-center gap-4 p-6">
+              <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-primary/10">
+                <Bus className="h-6 w-6 text-primary" />
+              </div>
+              <div className="text-left">
+                <h2 className="text-lg font-semibold text-foreground">Conductor</h2>
+                <p className="text-sm text-muted-foreground">Inicia tu recorrido y transmite tu ubicación en vivo</p>
               </div>
             </CardContent>
           </Card>
