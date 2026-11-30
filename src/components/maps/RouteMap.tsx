@@ -58,7 +58,8 @@ const RouteMap = ({ coordinates, stops = [], routeId, className }: RouteMapProps
         .from('gps_positions')
         .select('id, unit_id, latitude, longitude, recorded_at, units(plate_number, driver_name)')
         .in('unit_id', unitIds)
-        .order('recorded_at', { ascending: false });
+        .order('recorded_at', { ascending: false })
+        .limit(50);
       if (error) throw error;
       
       // Get only the latest position per unit

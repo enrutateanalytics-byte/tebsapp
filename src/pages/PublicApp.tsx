@@ -190,6 +190,13 @@ const PublicApp = () => {
     return (routes ?? []).filter((r) => routeShiftMap.get(r.id)?.has(shiftFilter));
   }, [routes, shiftFilter, routeShiftMap]);
 
+  // Auto-select when the client has only one route
+  useEffect(() => {
+    if (!selectedRoute && routes && routes.length === 1) {
+      setSelectedRoute(routes[0]);
+    }
+  }, [routes, selectedRoute]);
+
 
   const handleLogout = async () => {
     await supabase.auth.signOut();

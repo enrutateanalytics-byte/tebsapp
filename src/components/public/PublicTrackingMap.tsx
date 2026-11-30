@@ -72,7 +72,8 @@ const PublicTrackingMap = ({ clientId }: PublicTrackingMapProps) => {
         .from('gps_positions')
         .select('*, units(plate_number)')
         .in('unit_id', unitIds)
-        .order('recorded_at', { ascending: false });
+        .order('recorded_at', { ascending: false })
+        .limit(50);
       
       if (error) throw error;
       
