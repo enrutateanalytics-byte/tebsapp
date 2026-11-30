@@ -1,10 +1,10 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { supabase } from '@/integrations/supabase/client';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { useToast } from '@/hooks/use-toast';
-import { Loader2, ArrowLeft, QrCode, MapPin, Building2, Clock } from 'lucide-react';
+import { Loader2, ArrowLeft, QrCode, Building2, Clock, Radio, Satellite, AlertCircle } from 'lucide-react';
 import { format } from 'date-fns';
 import GoogleMapsProvider from '@/components/maps/GoogleMapsProvider';
 import DriverRouteMap from '@/components/driver/DriverRouteMap';
@@ -22,6 +22,12 @@ interface Assignment {
   actual_end_time: string | null;
   started_by_driver_id: string | null;
   route_id: string;
+  unit_id: string;
+  unit: {
+    id: string;
+    plate_number: string;
+    imei: string | null;
+  } | null;
   route: {
     id: string;
     name: string;
@@ -54,12 +60,109 @@ const DriverTripView = () => {
   const [loading, setLoading] = useState(true);
   const [actionLoading, setActionLoading] = useState(false);
   const [scannerOpen, setScannerOpen] = useState(false);
+  const [phoneGpsOverride, setPhoneGpsOverride] = useState<boolean | null>(null);
+  const [gpsStatus, setGpsStatus] = useState<'idle' | 'active' | 'error'>('idle');
+  const [gpsError, setGpsError] = useState<string | null>(null);
+  const [lastSentAt, setLastSentAt] = useState<Date | null>(null);
+  const lastSentRef = useRef<number>(0);
 
   useEffect(() => {
     if (assignmentId) {
       fetchData();
     }
   }, [assignmentId]);
+
+  const isStarted = !!assignment?.actual_start_time;
+  const isEnded = !!assignment?.actual_end_time;
+  const hasTracksolid = Boolean(assignment?.unit?.imei?.trim());
+  const shouldTransmitPhoneGps =
+    isStarted && !isEnded && (phoneGpsOverride !== null ? phoneGpsOverride : !hasTracksolid);
+
+  useEffect(() => {
+    if (!shouldTransmitPhoneGps || !assignment?.id) {
+      setGpsStatus('idle');
+      setGpsError(null);
+      return;
+    }
+
+    if (!navigator.geolocation) {
+      setGpsStatus('error');
+      setGpsError('Este dispositivo no soporta GPS');
+      return;
+    }
+
+    let wakeLock: { release: () => Promise<void> } | null = null;
+    const requestWakeLock = async () => {
+      try {
+        const nav = navigator as Navigator & {
+          wakeLock?: { request: (type: 'screen') => Promise<{ release: () => Promise<void> }> };
+        };
+        if (nav.wakeLock) {
+          wakeLock = await nav.wakeLock.request('screen');
+        }
+      } catch {
+        // Wake Lock not available or denied
+      }
+    };
+    requestWakeLock();
+
+    const sendPosition = async (pos: GeolocationPosition) => {
+      const now = Date.now();
+      if (now - lastSentRef.current < 8000) return;
+      lastSentRef.current = now;
+
+      const speedKmh =
+        typeof pos.coords.speed === 'number' && !Number.isNaN(pos.coords.speed) && pos.coords.speed >= 0
+          ? Math.round(pos.coords.speed * 3.6)
+          : null;
+      const heading =
+        typeof pos.coords.heading === 'number' && !Number.isNaN(pos.coords.heading) && pos.coords.heading >= 0
+          ? Math.round(pos.coords.heading)
+          : null;
+
+      const { error } = await supabase.rpc('record_driver_gps', {
+        p_assignment_id: assignment.id,
+        p_latitude: pos.coords.latitude,
+        p_longitude: pos.coords.longitude,
+        p_speed: speedKmh,
+        p_heading: heading,
+      });
+
+      if (error) {
+        console.error('Error sending driver GPS:', error);
+        setGpsStatus('error');
+        setGpsError('No se pudo enviar la ubicación');
+      } else {
+        setGpsStatus('active');
+        setGpsError(null);
+        setLastSentAt(new Date());
+      }
+    };
+
+    lastSentRef.current = 0;
+    const watchId = navigator.geolocation.watchPosition(
+      (pos) => {
+        void sendPosition(pos);
+      },
+      (err) => {
+        console.error('Geolocation watch error:', err);
+        setGpsStatus('error');
+        setGpsError(
+          err.code === err.PERMISSION_DENIED
+            ? 'Permiso de ubicación denegado'
+            : 'Esperando señal GPS...'
+        );
+      },
+      { enableHighAccuracy: true, timeout: 15000, maximumAge: 5000 }
+    );
+
+    return () => {
+      navigator.geolocation.clearWatch(watchId);
+      if (wakeLock) {
+        void wakeLock.release();
+      }
+    };
+  }, [shouldTransmitPhoneGps, assignment?.id]);
 
   const fetchData = async () => {
     try {
@@ -97,6 +200,12 @@ const DriverTripView = () => {
           actual_end_time,
           started_by_driver_id,
           route_id,
+          unit_id,
+          unit:units (
+            id,
+            plate_number,
+            imei
+          ),
           route:routes (
             id,
             name,
@@ -293,10 +402,7 @@ const DriverTripView = () => {
     return null;
   }
 
-  const isStarted = !!assignment.actual_start_time;
-  const isEnded = !!assignment.actual_end_time;
   const validBoardings = boardings.filter(b => b.is_valid).length;
-
   return (
     <div className="min-h-screen bg-background safe-area-top safe-area-bottom flex flex-col">
       {/* Header */}
@@ -325,6 +431,47 @@ const DriverTripView = () => {
 
       {/* Content */}
       <main className="flex-1 p-4 space-y-4 overflow-auto">
+        {/* GPS Source Status */}
+        {isStarted && !isEnded && (
+          <div
+            className={`flex items-center justify-between gap-2 rounded-lg border px-3 py-2 text-sm ${
+              gpsStatus === 'error'
+                ? 'border-destructive/40 bg-destructive/10 text-destructive'
+                : shouldTransmitPhoneGps
+                  ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400'
+                  : 'border-border bg-muted/50 text-muted-foreground'
+            }`}
+          >
+            <div className="flex items-center gap-2 min-w-0">
+              {gpsStatus === 'error' ? (
+                <AlertCircle className="w-4 h-4 shrink-0" />
+              ) : shouldTransmitPhoneGps ? (
+                <Radio className="w-4 h-4 shrink-0 animate-pulse" />
+              ) : (
+                <Satellite className="w-4 h-4 shrink-0" />
+              )}
+              <span className="truncate">
+                {gpsStatus === 'error'
+                  ? gpsError
+                  : shouldTransmitPhoneGps
+                    ? `GPS celular activo${lastSentAt ? ` · ${format(lastSentAt, 'HH:mm:ss')}` : ''}`
+                    : 'GPS fijo Tracksolid activo'}
+              </span>
+            </div>
+            {hasTracksolid && (
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                className="h-7 px-2 text-xs shrink-0"
+                onClick={() => setPhoneGpsOverride(!shouldTransmitPhoneGps)}
+              >
+                {shouldTransmitPhoneGps ? 'Usar Tracksolid' : 'Usar celular'}
+              </Button>
+            )}
+          </div>
+        )}
+
         {/* Trip Info */}
         <Card>
           <CardContent className="p-4">

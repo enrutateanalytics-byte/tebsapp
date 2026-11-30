@@ -647,6 +647,16 @@ export type Database = {
       is_driver: { Args: never; Returns: boolean }
       is_supervisor: { Args: never; Returns: boolean }
       is_supervisor_or_admin: { Args: never; Returns: boolean }
+      record_driver_gps: {
+        Args: {
+          p_assignment_id: string
+          p_heading?: number
+          p_latitude: number
+          p_longitude: number
+          p_speed?: number
+        }
+        Returns: boolean
+      }
       register_first_admin: {
         Args: { p_email: string; p_user_id: string }
         Returns: boolean
