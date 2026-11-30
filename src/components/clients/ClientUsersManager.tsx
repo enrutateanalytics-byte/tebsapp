@@ -83,7 +83,14 @@ const ClientUsersManager = ({ clientId, clientName }: ClientUsersManagerProps) =
         },
       });
       
-      if (error) throw error;
+      if (error) {
+        let message = error.message;
+        try {
+          const body = await (error as any).context?.json?.();
+          if (body?.error) message = body.error;
+        } catch {}
+        throw new Error(message);
+      }
       if (data?.error) throw new Error(data.error);
       return data;
     },

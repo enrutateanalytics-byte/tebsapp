@@ -172,9 +172,14 @@ Deno.serve(async (req) => {
       
       if (updateError) {
         console.error('Error updating orphaned auth user:', updateError)
+        const isWeak = (updateError as any).code === 'weak_password' || updateError.status === 422
         return new Response(
-          JSON.stringify({ error: 'Error actualizando usuario existente' }),
-          { status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+          JSON.stringify({
+            error: isWeak
+              ? 'La contraseña es muy común o fácil de adivinar. Elige una contraseña más segura (combina letras, números y símbolos).'
+              : 'Error actualizando usuario existente',
+          }),
+          { status: isWeak ? 400 : 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
         )
       }
       
@@ -189,9 +194,14 @@ Deno.serve(async (req) => {
 
       if (authError) {
         console.error('Error creating auth user:', authError)
+        const isWeak = (authError as any).code === 'weak_password' || authError.status === 422
         return new Response(
-          JSON.stringify({ error: 'Error creando usuario: ' + authError.message }),
-          { status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+          JSON.stringify({
+            error: isWeak
+              ? 'La contraseña es muy común o fácil de adivinar. Elige una contraseña más segura (combina letras, números y símbolos).'
+              : 'Error creando usuario: ' + authError.message,
+          }),
+          { status: isWeak ? 400 : 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
         )
       }
       
