@@ -87,7 +87,7 @@ Deno.serve(async (req) => {
 
     if (existingDriver) {
       return new Response(
-        JSON.stringify({ error: 'Username already exists' }),
+        JSON.stringify({ error: 'Ese nombre de usuario ya está registrado' }),
         { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
       )
     }
@@ -105,8 +105,16 @@ Deno.serve(async (req) => {
 
     if (createUserError) {
       console.error('Error creating auth user:', createUserError)
+      const errCode = (createUserError as { code?: string }).code
+      const rawMsg = createUserError.message || ''
+      let friendlyMessage = rawMsg
+      if (errCode === 'email_exists' || rawMsg.toLowerCase().includes('already been registered')) {
+        friendlyMessage = 'Ese correo electrónico ya está registrado en otra cuenta. Usa un correo diferente.'
+      } else if (errCode === 'weak_password' || rawMsg.toLowerCase().includes('weak')) {
+        friendlyMessage = 'La contraseña es muy común o fácil de adivinar. Elige una más segura (por ejemplo combinando letras, números y un símbolo).'
+      }
       return new Response(
-        JSON.stringify({ error: createUserError.message }),
+        JSON.stringify({ error: friendlyMessage }),
         { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
       )
     }

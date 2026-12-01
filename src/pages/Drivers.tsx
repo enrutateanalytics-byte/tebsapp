@@ -157,7 +157,14 @@ const Drivers = () => {
       });
 
       if (response.error) {
-        throw new Error(response.error.message || 'Error al crear conductor');
+        let message = response.error.message || 'Error al crear conductor';
+        try {
+          const body = await (response.error as any).context?.json?.();
+          if (body?.error) message = body.error;
+        } catch {
+          // fallback to default message
+        }
+        throw new Error(message);
       }
 
       const data = response.data;
