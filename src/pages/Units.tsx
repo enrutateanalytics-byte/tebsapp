@@ -38,6 +38,7 @@ interface Unit {
   is_active: boolean;
   notes: string | null;
   imei: string | null;
+  show_in_driver_app: boolean;
 }
 
 const Units = () => {
@@ -134,6 +135,7 @@ const Units = () => {
       is_active: formData.get('is_active') === 'on',
       notes: formData.get('notes') as string || null,
       imei: formData.get('imei') as string || null,
+      show_in_driver_app: formData.get('show_in_driver_app') === 'on',
     };
 
     if (editingUnit) {
@@ -171,6 +173,11 @@ const Units = () => {
                 <Badge variant="outline" className="text-green-600 border-green-600 text-xs">
                   <MapPin className="w-3 h-3 mr-1" />
                   GPS
+                </Badge>
+              )}
+              {unit.show_in_driver_app && (
+                <Badge variant="outline" className="text-xs">
+                  App Conductor
                 </Badge>
               )}
             </div>
@@ -352,6 +359,14 @@ const Units = () => {
                   />
                   <Label htmlFor="is_active">Unidad activa</Label>
                 </div>
+                <div className="flex items-center gap-2">
+                  <Switch
+                    id="show_in_driver_app"
+                    name="show_in_driver_app"
+                    defaultChecked={editingUnit?.show_in_driver_app ?? false}
+                  />
+                  <Label htmlFor="show_in_driver_app">Mostrar en App de Conductor</Label>
+                </div>
                 <div className="space-y-2">
                   <Label htmlFor="notes">Notas</Label>
                   <Textarea
@@ -439,9 +454,16 @@ const Units = () => {
                       )}
                     </TableCell>
                     <TableCell>
-                      <Badge variant={unit.is_active ? 'default' : 'secondary'}>
-                        {unit.is_active ? 'Activa' : 'Inactiva'}
-                      </Badge>
+                      <div className="flex items-center gap-1.5 flex-wrap">
+                        <Badge variant={unit.is_active ? 'default' : 'secondary'}>
+                          {unit.is_active ? 'Activa' : 'Inactiva'}
+                        </Badge>
+                        {unit.show_in_driver_app && (
+                          <Badge variant="outline" className="text-xs">
+                            App Conductor
+                          </Badge>
+                        )}
+                      </div>
                     </TableCell>
                     <TableCell>
                       <div className="flex gap-1">

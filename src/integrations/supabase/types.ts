@@ -603,6 +603,7 @@ export type Database = {
           model: string | null
           notes: string | null
           plate_number: string
+          show_in_driver_app: boolean
           updated_at: string
           year: number | null
         }
@@ -619,6 +620,7 @@ export type Database = {
           model?: string | null
           notes?: string | null
           plate_number: string
+          show_in_driver_app?: boolean
           updated_at?: string
           year?: number | null
         }
@@ -634,6 +636,7 @@ export type Database = {
           model?: string | null
           notes?: string | null
           plate_number?: string
+          show_in_driver_app?: boolean
           updated_at?: string
           year?: number | null
         }

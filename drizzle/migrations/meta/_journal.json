@@ -36,6 +36,13 @@
       "when": 1796327435617,
       "tag": "0004_filter_driver_catalog_units_without_imei",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1796327599278,
+      "tag": "0005_add_show_in_driver_app_to_units",
+      "breakpoints": true
     }
   ]
 }
