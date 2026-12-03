@@ -200,9 +200,6 @@ const DriverApp = () => {
 
   const handleOpenNewTrip = async () => {
     setNewTripOpen(true);
-    if (driver?.unit_id && !selectedUnitId) {
-      setSelectedUnitId(driver.unit_id);
-    }
     if (catalogRoutes.length > 0 && catalogUnits.length > 0) return;
 
     setCatalogLoading(true);
@@ -210,8 +207,13 @@ const DriverApp = () => {
       const { data, error } = await supabase.rpc('get_driver_catalog');
       if (error) throw error;
       const payload = data as { routes?: CatalogRoute[]; units?: CatalogUnit[] } | null;
-      setCatalogRoutes(payload?.routes || []);
-      setCatalogUnits(payload?.units || []);
+      const routes = payload?.routes || [];
+      const units = payload?.units || [];
+      setCatalogRoutes(routes);
+      setCatalogUnits(units);
+      if (driver?.unit_id && !selectedUnitId && units.some((u) => u.id === driver.unit_id)) {
+        setSelectedUnitId(driver.unit_id);
+      }
     } catch (error) {
       console.error('Error loading driver catalog:', error);
       toast({

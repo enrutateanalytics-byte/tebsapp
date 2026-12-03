@@ -29,6 +29,13 @@
       "when": 1796061509894,
       "tag": "0003_fix_restart_driver_self_assignment",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1796327435617,
+      "tag": "0004_filter_driver_catalog_units_without_imei",
+      "breakpoints": true
     }
   ]
 }

@@ -21,6 +21,7 @@ export type Database = {
           id: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           email: string
@@ -50,6 +51,7 @@ export type Database = {
           token_expires_at: string | null
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           blocked_until?: string | null
           cached_locations?: Json | null
@@ -97,6 +99,7 @@ export type Database = {
           unit_id: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           actual_end_time?: string | null
           actual_start_time?: string | null
@@ -172,6 +175,7 @@ export type Database = {
           user_id: string
           username: string | null
         }
+        ComputedFields: never
         Insert: {
           client_id: string
           created_at?: string
@@ -217,6 +221,7 @@ export type Database = {
           notes: string | null
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           access_code?: string | null
           address?: string | null
@@ -256,6 +261,7 @@ export type Database = {
           user_id: string
           username: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string | null
           email: string
@@ -301,6 +307,7 @@ export type Database = {
           speed: number | null
           unit_id: string
         }
+        ComputedFields: never
         Insert: {
           assignment_id?: string | null
           heading?: number | null
@@ -353,6 +360,7 @@ export type Database = {
           route_id: string | null
           validation_message: string | null
         }
+        ComputedFields: never
         Insert: {
           assignment_id: string
           boarded_at?: string
@@ -424,6 +432,7 @@ export type Database = {
           qr_code: string
           updated_at: string | null
         }
+        ComputedFields: never
         Insert: {
           allowed_route_ids?: string[] | null
           client_id: string
@@ -473,6 +482,7 @@ export type Database = {
           stops: Json | null
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           client_id?: string | null
           created_at?: string
@@ -522,6 +532,7 @@ export type Database = {
           id: string
           supervisor_id: string
         }
+        ComputedFields: never
         Insert: {
           client_id: string
           created_at?: string
@@ -560,6 +571,7 @@ export type Database = {
           name: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           email: string
@@ -594,6 +606,7 @@ export type Database = {
           updated_at: string
           year: number | null
         }
+        ComputedFields: never
         Insert: {
           brand?: string | null
           capacity?: number
@@ -636,19 +649,34 @@ export type Database = {
         Args: { assignment_unit_id: string }
         Returns: boolean
       }
-      generate_access_code: { Args: never; Returns: string }
-      get_driver_catalog: { Args: never; Returns: Json }
-      get_driver_id: { Args: never; Returns: string }
-      get_driver_route_ids: { Args: never; Returns: string[] }
-      get_driver_unit_id: { Args: never; Returns: string }
-      get_driver_unit_ids: { Args: never; Returns: string[] }
-      get_supervisor_client_ids: { Args: never; Returns: string[] }
-      get_user_client_id: { Args: never; Returns: string }
-      is_administrator: { Args: never; Returns: boolean }
-      is_client_user: { Args: never; Returns: boolean }
-      is_driver: { Args: never; Returns: boolean }
-      is_supervisor: { Args: never; Returns: boolean }
-      is_supervisor_or_admin: { Args: never; Returns: boolean }
+      generate_access_code: {
+        Args: Record<PropertyKey, never>
+        Returns: string
+      }
+      get_driver_catalog: { Args: Record<PropertyKey, never>; Returns: Json }
+      get_driver_id: { Args: Record<PropertyKey, never>; Returns: string }
+      get_driver_route_ids: {
+        Args: Record<PropertyKey, never>
+        Returns: string[]
+      }
+      get_driver_unit_id: { Args: Record<PropertyKey, never>; Returns: string }
+      get_driver_unit_ids: {
+        Args: Record<PropertyKey, never>
+        Returns: string[]
+      }
+      get_supervisor_client_ids: {
+        Args: Record<PropertyKey, never>
+        Returns: string[]
+      }
+      get_user_client_id: { Args: Record<PropertyKey, never>; Returns: string }
+      is_administrator: { Args: Record<PropertyKey, never>; Returns: boolean }
+      is_client_user: { Args: Record<PropertyKey, never>; Returns: boolean }
+      is_driver: { Args: Record<PropertyKey, never>; Returns: boolean }
+      is_supervisor: { Args: Record<PropertyKey, never>; Returns: boolean }
+      is_supervisor_or_admin: {
+        Args: Record<PropertyKey, never>
+        Returns: boolean
+      }
       record_driver_gps: {
         Args: {
           p_assignment_id: string
