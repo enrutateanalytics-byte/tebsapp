@@ -43,6 +43,13 @@
       "when": 1796327599278,
       "tag": "0005_add_show_in_driver_app_to_units",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1796420915653,
+      "tag": "0006_coordinate_tracksolid_sync",
+      "breakpoints": true
     }
   ]
 }

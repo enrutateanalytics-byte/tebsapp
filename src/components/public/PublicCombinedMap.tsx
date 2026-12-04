@@ -2,6 +2,7 @@ import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { GoogleMap, Marker, Polyline, InfoWindow } from '@react-google-maps/api';
 import { supabase } from '@/integrations/supabase/client';
+import { subscribeTracksolidSync } from '@/lib/tracksolidSync';
 import { stringToCoordinates, stringToStops, KmlStop } from '@/lib/kmlParser';
 import { toast } from 'sonner';
 
@@ -95,24 +96,10 @@ const PublicCombinedMap = ({ route, clientId }: PublicCombinedMapProps) => {
     setStops(routeStops);
   }, [route?.kml_file_path, route?.stops]);
 
-  // Auto-sync GPS from Tracksolid when route is selected
+  // Join the app-wide sync coordinator; the backend coordinates all viewers.
   useEffect(() => {
     if (!route?.id) return;
-
-    const syncGps = async () => {
-      try {
-        await supabase.functions.invoke('sync-tracksolid', { method: 'POST' });
-      } catch (err) {
-        console.error('Auto-sync error:', err);
-      }
-    };
-
-    // Sync immediately on route select
-    syncGps();
-
-    // Then every 15 seconds
-    const intervalId = setInterval(syncGps, 15000);
-    return () => clearInterval(intervalId);
+    return subscribeTracksolidSync();
   }, [route?.id]);
 
   // Get assignments ONLY for the selected route

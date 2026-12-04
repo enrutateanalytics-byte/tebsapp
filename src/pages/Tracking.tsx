@@ -1,5 +1,6 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
+import { syncTracksolid } from '@/lib/tracksolidSync';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -105,14 +106,10 @@ const Tracking = () => {
   const handleSync = async () => {
     setIsSyncing(true);
     try {
-      const { data, error } = await supabase.functions.invoke('sync-tracksolid', {
-        method: 'POST',
-      });
-
-      if (error) throw error;
+      const data = await syncTracksolid();
 
       if (data?.success) {
-        toast.success(`Sincronización completada: ${data.synced} unidades actualizadas`);
+        toast.success(data.skipped ? data.message : `Sincronización completada: ${data.synced} unidades actualizadas`);
         // Refresh the positions data
         queryClient.invalidateQueries({ queryKey: ['gps-positions'] });
       } else {

@@ -1,9 +1,6 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
-
-const corsHeaders = {
-  'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
-}
+import { corsHeaders } from 'npm:@supabase/supabase-js@2/cors'
+import { preparePositions } from './positions.ts'
 
 // Tracksolid API - US server for Americas
 const TRACKSOLID_API_URL = 'https://us-open.tracksolidpro.com/route/rest'
@@ -267,6 +264,7 @@ async function getAccessToken(
   
   const response = await fetch(TRACKSOLID_API_URL, {
     method: 'POST',
+    signal: AbortSignal.timeout(20000),
     headers: {
       'Content-Type': 'application/x-www-form-urlencoded',
     },
@@ -274,7 +272,7 @@ async function getAccessToken(
   })
   
   const result = await response.json()
-  console.log('Token response:', JSON.stringify(result))
+  console.log('Token response code:', result.code)
   
   if (result.code !== 0) {
     // Update failure count
@@ -291,7 +289,7 @@ async function getAccessToken(
   
   const accessToken = result.result?.accessToken
   if (!accessToken) {
-    throw new Error(`No access token in response: ${JSON.stringify(result)}`)
+    throw new Error('No access token in Tracksolid response')
   }
   
   // Cache the token
@@ -316,18 +314,22 @@ async function getDeviceLocations(
   appKey: string,
   appSecret: string,
   accessToken: string,
-  imeis: string[]
-): Promise<DeviceLocation[]> {
+  imeis: string[],
+  renewLease: () => Promise<void>
+): Promise<{ locations: DeviceLocation[]; failedBatches: number }> {
   if (imeis.length === 0) {
     console.log('No IMEIs to query')
-    return []
+    return { locations: [], failedBatches: 0 }
   }
   
   const allLocations: DeviceLocation[] = []
+  let failedBatches = 0
   const BATCH_SIZE = 100 // Tracksolid API limit per request
   
   // Process IMEIs in batches
   for (let i = 0; i < imeis.length; i += BATCH_SIZE) {
+    // Fail closed if another worker has recovered an expired lease.
+    await renewLease()
     const batchImeis = imeis.slice(i, i + BATCH_SIZE)
     console.log(`Processing batch ${Math.floor(i / BATCH_SIZE) + 1}: ${batchImeis.length} IMEIs`)
     
@@ -352,6 +354,7 @@ async function getDeviceLocations(
     try {
       const response = await fetch(TRACKSOLID_API_URL, {
         method: 'POST',
+        signal: AbortSignal.timeout(20000),
         headers: {
           'Content-Type': 'application/x-www-form-urlencoded',
         },
@@ -362,19 +365,20 @@ async function getDeviceLocations(
       console.log('Location response code:', result.code, 'message:', result.message || result.msg)
       
       if (result.code !== 0) {
+        failedBatches++
         console.error(`Batch failed: ${result.message || result.msg}`)
         // Continue with next batch instead of failing completely
         continue
       }
       
       // Parse the result - Tracksolid returns array in result field
-      const resultData = result.result || []
+      const resultData = Array.isArray(result.result) ? result.result : []
       
       for (const item of resultData) {
         allLocations.push({
           imei: item.imei,
-          lat: parseFloat(item.lat) || 0,
-          lng: parseFloat(item.lng) || 0,
+          lat: parseFloat(item.lat),
+          lng: parseFloat(item.lng),
           speed: parseFloat(item.speed) || 0,
           direction: parseFloat(item.direction) || 0,
           gpsTime: item.gpsTime || item.positionTime,
@@ -390,13 +394,17 @@ async function getDeviceLocations(
         await new Promise(resolve => setTimeout(resolve, 500))
       }
     } catch (batchError) {
+      failedBatches++
       console.error(`Error processing batch: ${batchError}`)
       // Continue with next batch
     }
   }
   
   console.log(`Total locations retrieved: ${allLocations.length}`)
-  return allLocations
+  if (failedBatches === Math.ceil(imeis.length / BATCH_SIZE)) {
+    throw new Error('Tracksolid no pudo devolver ubicaciones; se reintentará la sincronización.')
+  }
+  return { locations: allLocations, failedBatches }
 }
 
 Deno.serve(async (req) => {
@@ -405,10 +413,21 @@ Deno.serve(async (req) => {
     return new Response(null, { headers: corsHeaders })
   }
 
+  let backend: ReturnType<typeof createClient> | undefined
+  let leaseToken: string | undefined
+  let syncedCount = 0
   try {
-    const supabaseUrl = Deno.env.get('SUPABASE_URL')!
-    const supabaseAnonKey = Deno.env.get('SUPABASE_ANON_KEY')!
-    const supabaseServiceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!
+    if (req.method !== 'POST' && req.method !== 'GET') {
+      return new Response(JSON.stringify({ error: 'Method not allowed' }), {
+        status: 405, headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      })
+    }
+    const supabaseUrl = Deno.env.get('SUPABASE_URL')
+    const supabaseAnonKey = Deno.env.get('SUPABASE_ANON_KEY')
+    const supabaseServiceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')
+    if (!supabaseUrl || !supabaseAnonKey || !supabaseServiceKey) {
+      throw new Error('Missing backend configuration')
+    }
     
     // === AUTHENTICATION CHECK ===
     const authHeader = req.headers.get('Authorization')
@@ -458,6 +477,11 @@ Deno.serve(async (req) => {
     // Get URL params for mode
     const url = new URL(req.url)
     const mode = url.searchParams.get('mode')
+    if (mode !== null && mode !== 'reset') {
+      return new Response(JSON.stringify({ error: 'Invalid sync mode' }), {
+        status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      })
+    }
     
     // Get environment variables
     const appKey = Deno.env.get('TRACKSOLID_APP_KEY')
@@ -471,10 +495,27 @@ Deno.serve(async (req) => {
     
     // Create Supabase client with service role for database operations
     const supabase = createClient(supabaseUrl, supabaseServiceKey)
+    backend = supabase
+    const candidateToken = crypto.randomUUID()
+    const { data: lease, error: leaseError } = await supabase.rpc('acquire_tracksolid_sync', { p_token: candidateToken })
+    if (leaseError) throw new Error(`Sync coordination failed: ${leaseError.message}`)
+    if (!lease?.acquired) {
+      return new Response(JSON.stringify({
+        success: true, synced: 0, skipped: true, reason: lease?.reason,
+        retry_after_ms: lease?.retry_after_ms ?? 15000,
+        message: lease?.reason === 'in_progress'
+          ? 'Ya hay una sincronización en curso.' : 'La sincronización ya está actualizada.',
+      }), { headers: { ...corsHeaders, 'Content-Type': 'application/json' } })
+    }
+    leaseToken = candidateToken
+    const renewLease = async () => {
+      const { data, error } = await supabase.rpc('renew_tracksolid_sync', { p_token: candidateToken })
+      if (error || !data) throw new Error('Sync lease could not be renewed')
+    }
     
     // Handle reset mode
     if (mode === 'reset') {
-      await supabase
+      const { error: resetError } = await supabase
         .from('api_rate_limit_state')
         .update({
           cached_token: null,
@@ -487,6 +528,7 @@ Deno.serve(async (req) => {
           updated_at: new Date().toISOString()
         })
         .eq('id', 'tracksolid')
+      if (resetError) throw resetError
       
       return new Response(
         JSON.stringify({ success: true, message: 'Cache reset successfully' }),
@@ -546,8 +588,8 @@ Deno.serve(async (req) => {
     const accessToken = await getAccessToken(supabase, appKey, appSecret, account, passwordMd5)
     
     // Get locations for all IMEIs
-    const imeis = units.map(u => u.imei).filter(Boolean) as string[]
-    const locations = await getDeviceLocations(appKey, appSecret, accessToken, imeis)
+    const imeis = [...new Set(units.map(u => u.imei?.trim()).filter(Boolean))] as string[]
+    const { locations, failedBatches } = await getDeviceLocations(appKey, appSecret, accessToken, imeis, renewLease)
     
     console.log(`Received ${locations.length} locations from Tracksolid`)
     
@@ -555,44 +597,18 @@ Deno.serve(async (req) => {
     const imeiToUnitId = new Map<string, string>()
     for (const unit of units) {
       if (unit.imei) {
-        imeiToUnitId.set(unit.imei, unit.id)
+        imeiToUnitId.set(unit.imei.trim(), unit.id)
       }
     }
     
-    // Insert new positions
-    let syncedCount = 0
-    for (const location of locations) {
-      const unitId = imeiToUnitId.get(location.imei)
-      
-      if (!unitId) {
-        console.log(`No unit found for IMEI ${location.imei}`)
-        continue
-      }
-      
-      if (!location.lat || !location.lng) {
-        console.log(`Invalid coordinates for IMEI ${location.imei}`)
-        continue
-      }
-      
-      // Insert new position (always insert to track history)
-      const { error: insertError } = await supabase
-        .from('gps_positions')
-        .insert({
-          unit_id: unitId,
-          latitude: location.lat,
-          longitude: location.lng,
-          speed: location.speed || null,
-          heading: location.direction || null,
-          recorded_at: new Date().toISOString()
-        })
-      
-      if (insertError) {
-        console.error(`Failed to insert position for unit ${unitId}:`, insertError.message)
-      } else {
-        syncedCount++
-        console.log(`Synced position for IMEI ${location.imei}: ${location.lat}, ${location.lng}`)
-      }
-    }
+    // Checkpoint changes and GPS inserts commit together, never one without the other.
+    const positions = preparePositions(locations, imeiToUnitId)
+    await renewLease()
+    const { data: inserted, error: insertError } = await supabase.rpc('persist_tracksolid_positions', {
+      p_token: candidateToken, p_positions: positions,
+    })
+    if (insertError) throw new Error(`Failed to persist GPS batch: ${insertError.message}`)
+    syncedCount = inserted ?? 0
     
     // Update success state
     await supabase
@@ -614,6 +630,10 @@ Deno.serve(async (req) => {
         synced: syncedCount,
         total_units: units.length,
         locations_received: locations.length
+        , duplicates_or_older: positions.length - syncedCount,
+        invalid_or_repeated_in_batch: locations.length - positions.length,
+        failed_batches: failedBatches,
+        partial: failedBatches > 0
       }),
       { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
     )
@@ -631,5 +651,12 @@ Deno.serve(async (req) => {
         headers: { ...corsHeaders, 'Content-Type': 'application/json' } 
       }
     )
+  } finally {
+    if (backend && leaseToken) {
+      const { error } = await backend.rpc('finish_tracksolid_sync', {
+        p_token: leaseToken, p_synced: syncedCount,
+      })
+      if (error) console.error('Could not release sync lease:', error.message)
+    }
   }
 })

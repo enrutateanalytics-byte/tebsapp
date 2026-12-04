@@ -590,6 +590,58 @@ export type Database = {
         }
         Relationships: []
       }
+      tracksolid_sync_control: {
+        Row: {
+          id: string
+          last_finished_at: string | null
+          last_synced: number
+          lease_token: string | null
+          lease_until: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          id: string
+          last_finished_at?: string | null
+          last_synced?: number
+          lease_token?: string | null
+          lease_until?: string | null
+        }
+        Update: {
+          id?: string
+          last_finished_at?: string | null
+          last_synced?: number
+          lease_token?: string | null
+          lease_until?: string | null
+        }
+        Relationships: []
+      }
+      tracksolid_unit_checkpoints: {
+        Row: {
+          provider_time: string
+          unit_id: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          provider_time: string
+          unit_id: string
+          updated_at?: string
+        }
+        Update: {
+          provider_time?: string
+          unit_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "tracksolid_unit_checkpoints_unit_id_fkey"
+            columns: ["unit_id"]
+            isOneToOne: true
+            referencedRelation: "units"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       units: {
         Row: {
           brand: string | null
@@ -647,9 +699,14 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      acquire_tracksolid_sync: { Args: { p_token: string }; Returns: Json }
       delete_assignment_safely: { Args: { p_id: string }; Returns: boolean }
       driver_can_access_assignment: {
         Args: { assignment_unit_id: string }
+        Returns: boolean
+      }
+      finish_tracksolid_sync: {
+        Args: { p_synced?: number; p_token: string }
         Returns: boolean
       }
       generate_access_code: {
@@ -680,6 +737,10 @@ export type Database = {
         Args: Record<PropertyKey, never>
         Returns: boolean
       }
+      persist_tracksolid_positions: {
+        Args: { p_positions: Json; p_token: string }
+        Returns: number
+      }
       record_driver_gps: {
         Args: {
           p_assignment_id: string
@@ -694,6 +755,7 @@ export type Database = {
         Args: { p_email: string; p_user_id: string }
         Returns: boolean
       }
+      renew_tracksolid_sync: { Args: { p_token: string }; Returns: boolean }
       start_driver_self_assignment: {
         Args: { p_route_id: string; p_unit_id: string }
         Returns: string
