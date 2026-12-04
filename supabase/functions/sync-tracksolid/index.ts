@@ -629,8 +629,8 @@ Deno.serve(async (req) => {
         message: `Sincronización completada`,
         synced: syncedCount,
         total_units: units.length,
-        locations_received: locations.length
-        , duplicates_or_older: positions.length - syncedCount,
+        locations_received: locations.length,
+        duplicates_or_older: positions.length - syncedCount,
         invalid_or_repeated_in_batch: locations.length - positions.length,
         failed_batches: failedBatches,
         partial: failedBatches > 0
